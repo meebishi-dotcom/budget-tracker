@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Budget Tracker</title>
+<style>
+body { background-color: #f0ede8; font-family: Arial, sans-serif; padding: 30px; color: #1a1917; }
+h1 { font-size: 24px; margin-bottom: 20px; }
+.metrics { display: flex; gap: 15px; margin-bottom: 25px; }
+.card { background: white; border: 1px solid #ddd; border-radius: 12px; padding: 15px 20px; flex: 1; }
+.card .label { font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 5px; }
+.card .value { font-size: 24px; font-weight: bold; }
+.green { color: #0f6e56; }
+.red { color: #a32d2d; }
+.section { margin-bottom: 25px; }
+.section-title { font-size: 13px; color: #888; text-transform: uppercase; font-weight: bold; margin-bottom: 10px; }
+.row { background: white; border: 1px solid #ddd; border-radius: 10px; padding: 12px 15px; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.icon { font-size: 22px; width: 40px; height: 40px; border-radius: 50%; background: #f0ede8; display: flex; align-items: center; justify-content: center; }
+.info { flex: 1; }
+.name { font-size: 14px; font-weight: bold; }
+.cat { font-size: 12px; color: #888; }
+.amt { font-weight: bold; font-size: 15px; }
+.delbtn { background: none; border: none; font-size: 18px; cursor: pointer; color: #ccc; }
+.delbtn:hover { color: red; }
+.addbtn { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 7px 16px; font-size: 13px; font-weight: bold; cursor: pointer; float: right; }
+.addbtn:hover { background: #f0ede8; }
+.bars { background: white; border: 1px solid #ddd; border-radius: 12px; padding: 15px 20px; margin-bottom: 25px; }
+.bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.bar-bg { background: #f0ede8; border-radius: 99px; height: 8px; margin-bottom: 10px; }
+.bar-fg { height: 8px; border-radius: 99px; }
+.overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 99; }
+.modal { background: white; border-radius: 16px; padding: 25px; width: 300px; }
+.modal h3 { margin-bottom: 15px; font-size: 17px; }
+.modal label { display: block; font-size: 12px; color: #888; font-weight: bold; margin-top: 10px; margin-bottom: 3px; text-transform: uppercase; }
+.modal input, .modal select { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #f9f9f9; }
+.mbtns { display: flex; gap: 8px; margin-top: 15px; }
+.mbtns button { flex: 1; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid #ddd; }
+.mbtns .ok { background: #1a1917; color: white; border: none; }
+</style>
+</head>
+<body>
+
+<div style="max-width:680px; margin:0 auto;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px;">
+    <h1>💰 Budget Tracker</h1>
+    <div style="background:white; border:1px solid #ddd; border-radius:10px; padding:6px 14px; display:flex; align-items:center; gap:10px; font-weight:bold;">
+      <button onclick="chMonth(-1)" style="background:none;border:none;font-size:20px;cursor:pointer;">&#8249;</button>
+      <span id="mlabel">May</span>
+      <button onclick="chMonth(1)" style="background:none;border:none;font-size:20px;cursor:pointer;">&#8250;</button>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div class="card"><div class="label">Income</div><div class="value green" id="v-inc">$0</div></div>
+    <div class="card"><div class="label">Expenses</div><div class="value red" id="v-exp">$0</div></div>
+    <div class="card"><div class="label">Balance</div><div class="value" id="v-bal">$0</div></div>
+  </div>
+
+  <div class="bars" id="bars"></div>
+
+  <div class="section">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div class="section-title">⬇ Income</div>
+      <button class="addbtn" onclick="openModal('income')">+ Add Income</button>
+    </div>
+    <div id="inc-list" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="section">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div class="section-title">⬆ Expenses</div>
+      <button class="addbtn" onclick="openModal('expense')">+ Add Expense</button>
+    </div>
+    <div id="exp-list" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="ov" style="display:none;" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="mtitle">Add</h3>
+    <label>Description</label>
+    <input type="text" id="m-name" placeholder="e.g. Grocery shopping" />
+    <label>Amount (PKR / $)</label>
+    <input type="number" id="m-amt" placeholder="0" min="0" />
+    <label>Category</label>
+    <select id="m-cat"></select>
+    <div class="mbtns">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="ok" onclick="addTx()">Add ✓</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const CATS = {
+  income: [
+    {id:'salary',label:'Salary',icon:'💼',color:'#0f6e56'},
+    {id:'freelance',label:'Freelance',icon:'💻',color:'#185fa5'},
+    {id:'invest',label:'Investment',icon:'📈',color:'#534ab7'},
+    {id:'other',label:'Other',icon:'➕',color:'#888'},
+  ],
+  expense: [
+    {id:'rent',label:'Rent',icon:'🏠',color:'#534ab7'},
+    {id:'food',label:'Food',icon:'🍽️',color:'#993c1d'},
+    {id:'transport',label:'Transport',icon:'🚗',color:'#854f0b'},
+    {id:'health',label:'Health',icon:'❤️',color:'#993556'},
+    {id:'fun',label:'Entertainment',icon:'🎬',color:'#185fa5'},
+    {id:'util',label:'Utilities',icon:'⚡',color:'#3b6d11'},
+    {id:'edu',label:'Education',icon:'📚',color:'#534ab7'},
+    {id:'other',label:'Other',icon:'🔹',color:'#888'},
+  ]
+};
+function gc(id,type){
+  const list = type ? CATS[type] : [...CATS.income,...CATS.expense];
+  return list.find(c=>c.id===id) || {label:'Other',icon:'🔹',color:'#888'};
+}
+
+let mo=4, mtype='expense', nid=20;
+let txs=[
+  {id:1,type:'income',cat:'salary',name:'Monthly salary',amt:3500,mo:4},
+  {id:2,type:'income',cat:'freelance',name:'Design project',amt:650,mo:4},
+  {id:3,type:'expense',cat:'rent',name:'Apartment rent',amt:1200,mo:4},
+  {id:4,type:'expense',cat:'food',name:'Groceries',amt:180,mo:4},
+  {id:5,type:'expense',cat:'transport',name:'Fuel & Uber',amt:95,mo:4},
+  {id:6,type:'expense',cat:'fun',name:'Netflix & Spotify',amt:28,mo:4},
+  {id:7,type:'expense',cat:'util',name:'Electricity & internet',amt:110,mo:4},
+  {id:8,type:'expense',cat:'health',name:'Gym membership',amt:45,mo:4},
+];
+
+function render(){
+  document.getElementById('mlabel').textContent = MN[mo];
+  const list = txs.filter(t=>t.mo===mo);
+  const inc = list.filter(t=>t.type==='income').reduce((s,t)=>s+t.amt,0);
+  const exp = list.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amt,0);
+  const bal = inc - exp;
+
+  document.getElementById('v-inc').textContent = '$'+inc.toLocaleString();
+  document.getElementById('v-exp').textContent = '$'+exp.toLocaleString();
+  const vb = document.getElementById('v-bal');
+  vb.textContent = (bal>=0?'+':'-')+'$'+Math.abs(bal).toLocaleString();
+  vb.className = 'value '+(bal>=0?'green':'red');
+
+  // Bars
+  const bycat={};
+  list.filter(t=>t.type==='expense').forEach(t=>{bycat[t.cat]=(bycat[t.cat]||0)+t.amt;});
+  const top=Object.entries(bycat).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  let bh='<div style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin-bottom:12px;">📊 Spending Breakdown</div>';
+  if(!top.length) bh+='<p style="font-size:13px;color:#aaa;">No expenses yet.</p>';
+  top.forEach(([cid,amt])=>{
+    const cat=gc(cid,'expense');
+    const pct=exp>0?Math.round(amt/exp*100):0;
+    bh+=`<div class="bar-label"><span>${cat.icon} ${cat.label}</span><span style="color:#888;">$${amt.toLocaleString()} · ${pct}%</span></div>
+    <div class="bar-bg"><div class="bar-fg" style="width:${pct}%;background:${cat.color};"></div></div>`;
+  });
+  document.getElementById('bars').innerHTML=bh;
+
+  // Lists
+  const ilist=list.filter(t=>t.type==='income');
+  const elist=list.filter(t=>t.type==='expense');
+  document.getElementById('inc-list').innerHTML = ilist.length
+    ? ilist.map(t=>row(t,'green','+')).join('')
+    : '<div style="text-align:center;padding:15px;color:#aaa;border:1px dashed #ddd;border-radius:10px;background:white;">No income added yet.</div>';
+  document.getElementById('exp-list').innerHTML = elist.length
+    ? elist.map(t=>row(t,'red','-')).join('')
+    : '<div style="text-align:center;padding:15px;color:#aaa;border:1px dashed #ddd;border-radius:10px;background:white;">No expenses added yet.</div>';
+}
+
+function row(t,cls,sign){
+  const cat=gc(t.cat,t.type);
+  return `<div class="row">
+    <div class="icon">${cat.icon}</div>
+    <div class="info"><div class="name">${t.name}</div><div class="cat">${cat.label}</div></div>
+    <div class="amt ${cls}">${sign}$${t.amt.toLocaleString()}</div>
+    <button class="delbtn" onclick="del(${t.id})">🗑</button>
+  </div>`;
+}
+
+function chMonth(d){ mo=Math.max(0,Math.min(11,mo+d)); render(); }
+
+function openModal(type){
+  mtype=type;
+  document.getElementById('mtitle').textContent=(type==='income'?'⬇ Add Income':'⬆ Add Expense');
+  document.getElementById('m-cat').innerHTML=CATS[type].map(c=>`<option value="${c.id}">${c.icon} ${c.label}</option>`).join('');
+  document.getElementById('m-name').value='';
+  document.getElementById('m-amt').value='';
+  document.getElementById('ov').style.display='flex';
+  setTimeout(()=>document.getElementById('m-name').focus(),50);
+}
+function closeModal(){ document.getElementById('ov').style.display='none'; }
+function addTx(){
+  const name=document.getElementById('m-name').value.trim();
+  const amt=parseFloat(document.getElementById('m-amt').value);
+  const cat=document.getElementById('m-cat').value;
+  if(!name||!amt||amt<=0){ alert('Sab fields fill karo!'); return; }
+  txs.push({id:nid++,type:mtype,cat,name,amt:Math.round(amt),mo});
+  closeModal(); render();
+}
+function del(id){ txs=txs.filter(t=>t.id!==id); render(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+render();
+</script>
+</body>
+</html>
